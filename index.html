@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Railway Express - Book Train Tickets</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+:root{--bg:#060B12;--surface:#0D1520;--card:#131F2E;--card-hover:#1A2940;--primary:#00C9A7;--primary-dark:#009B82;--accent:#FFB800;--accent-dark:#D49E00;--text:#E8EDF2;--text-sec:#7B8FA3;--border:#1C2B3A;--error:#FF4757;--success:#2ED573;--warning:#FFA502;--radius:12px;--shadow:0 8px 32px rgba(0,0,0,0.4)}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+h1,h2,h3{font-family:'Playfair Display',serif}
+a{text-decoration:none;color:inherit}
+button{cursor:pointer;border:none;font-family:inherit;font-size:inherit}
+input,select{font-family:inherit;font-size:inherit}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+/* Loading Screen */
+#loadingScreen{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .6s,visibility .6s}
+#loadingScreen.hidden{opacity:0;visibility:hidden}
+.train-scene{position:relative;width:320px;height:140px;margin-bottom:30px}
+.track{position:absolute;bottom:0;left:0;width:100%;height:4px;background:var(--border);border-radius:2px}
+.track::before{content:'';position:absolute;top:-8px;left:0;width:100%;height:2px;background:repeating-linear-gradient(90deg,var(--text-sec) 0,var(--text-sec) 20px,transparent 20px,transparent 40px);opacity:.2}
+.train-body{position:absolute;bottom:4px;animation:trainMove 2.8s ease-in-out forwards}
+.loco{width:70px;height:44px;background:linear-gradient(135deg,var(--primary),var(--primary-dark));border-radius:8px 20px 4px 4px;position:relative;display:flex;align-items:center;justify-content:flex-end;padding-right:10px}
+.loco::before{content:'';position:absolute;left:-14px;top:6px;width:16px;height:32px;background:var(--primary-dark);border-radius:4px 0 0 4px}
+.loco-window{width:18px;height:14px;background:rgba(255,255,255,.25);border-radius:3px}
+.carriage{width:54px;height:36px;background:var(--card);border:1px solid var(--border);border-radius:4px;position:absolute;display:flex;align-items:center;gap:6px;padding:0 8px}
+.carriage:nth-child(2){left:72px;bottom:8px}
+.carriage:nth-child(3){left:130px;bottom:8px}
+.carriage-win{width:10px;height:12px;background:rgba(0,201,167,.2);border-radius:2px}
+.wheel{width:12px;height:12px;background:var(--text-sec);border-radius:50%;position:absolute;bottom:-6px;border:2px solid var(--border)}
+.wheel:nth-child(1){left:8px}.wheel:nth-child(2){left:28px}.wheel:nth-child(3){right:8px}
+.smoke{position:absolute;top:-10px;left:10px}
+.smoke span{display:block;width:10px;height:10px;background:rgba(200,210,220,.3);border-radius:50%;position:absolute;animation:smokeRise 1.2s ease-out infinite}
+.smoke span:nth-child(2){animation-delay:.3s;left:5px}.smoke span:nth-child(3){animation-delay:.6s;left:-2px}
+@keyframes trainMove{0%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+@keyframes smokeRise{0%{opacity:.6;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-40px) scale(2.5)}}
+.loading-text{font-family:'Playfair Display',serif;font-size:28px;color:var(--text);margin-bottom:8px}
+.loading-sub{color:var(--text-sec);font-size:14px}
+.loading-dots::after{content:'';animation:dots 1.5s infinite}
+@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+
+/* Auth Screen */
+#authScreen{display:none;min-height:100vh;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse at 50% 0%,rgba(0,201,167,.06) 0%,transparent 60%)}
+.auth-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px;width:100%;max-width:420px;box-shadow:var(--shadow)}
+.auth-logo{text-align:center;margin-bottom:28px}
+.auth-logo h1{font-size:28px;background:linear-gradient(135deg,var(--primary),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.auth-logo p{color:var(--text-sec);font-size:14px;margin-top:4px}
+.auth-tabs{display:flex;gap:0;margin-bottom:24px;background:var(--card);border-radius:8px;overflow:hidden}
+.auth-tab{flex:1;padding:12px;text-align:center;font-weight:600;font-size:14px;background:transparent;color:var(--text-sec);transition:.3s}
+.auth-tab.active{background:var(--primary);color:#000}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:13px;font-weight:600;color:var(--text-sec);margin-bottom:6px}
+.form-group input{width:100%;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);outline:none;transition:.3s}
+.form-group input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,201,167,.15)}
+.btn-primary{width:100%;padding:14px;background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#000;font-weight:700;border-radius:8px;font-size:15px;transition:.3s;margin-top:8px}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(0,201,167,.3)}
+
+/* Nav */
+#mainApp{display:none}
+nav{position:sticky;top:0;z-index:100;background:rgba(6,11,18,.85);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between}
+.nav-logo{font-family:'Playfair Display',serif;font-size:20px;background:linear-gradient(135deg,var(--primary),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-links{display:flex;gap:24px;align-items:center}
+.nav-links a{font-size:14px;font-weight:500;color:var(--text-sec);transition:.3s;position:relative}
+.nav-links a:hover,.nav-links a.active{color:var(--primary)}
+.nav-links a.active::after{content:'';position:absolute;bottom:-20px;left:0;right:0;height:2px;background:var(--primary)}
+.nav-user{display:flex;align-items:center;gap:12px}
+.nav-user span{font-size:13px;color:var(--text-sec)}
+.btn-logout{padding:8px 16px;background:rgba(255,71,87,.15);color:var(--error);border-radius:6px;font-size:13px;font-weight:600;transition:.3s}
+.btn-logout:hover{background:rgba(255,71,87,.25)}
+.hamburger{display:none;background:none;color:var(--text);font-size:20px}
+
+/* Hero / Search */
+.hero{padding:60px 24px 40px;text-align:center;background:radial-gradient(ellipse at 50% 0%,rgba(0,201,167,.08) 0%,transparent 50%)}
+.hero h1{font-size:clamp(28px,5vw,44px);margin-bottom:8px}
+.hero h1 span{color:var(--primary)}
+.hero p{color:var(--text-sec);font-size:15px;max-width:500px;margin:0 auto 32px}
+.search-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;max-width:800px;margin:0 auto}
+.search-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.search-row .form-group{margin-bottom:0}
+.btn-search{padding:14px 40px;background:linear-gradient(135deg,var(--accent),var(--accent-dark));color:#000;font-weight:700;border-radius:8px;font-size:15px;transition:.3s}
+.btn-search:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(255,184,0,.3)}
+
+/* Results */
+.section{padding:40px 24px;max-width:1100px;margin:0 auto}
+.section-title{font-size:24px;margin-bottom:24px;display:flex;align-items:center;gap:10px}
+.section-title i{color:var(--primary)}
+.train-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;margin-bottom:16px;transition:.3s;position:relative;overflow:hidden}
+.train-card::before{content:'';position:absolute;top:0;left:0;width:4px;height:100%;background:var(--primary);border-radius:4px 0 0 4px}
+.train-card:hover{border-color:var(--primary);transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,201,167,.1)}
+.tc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;flex-wrap:wrap;gap:8px}
+.tc-name{font-size:18px;font-weight:700}.tc-num{font-size:13px;color:var(--text-sec);margin-top:2px}
+.tc-route{display:flex;align-items:center;gap:16px;flex:1;min-width:250px}
+.tc-loc{text-align:center}
+.tc-loc .city{font-size:16px;font-weight:600}.tc-loc .time{font-size:13px;color:var(--primary);margin-top:2px}
+.tc-arrow{flex:1;height:2px;background:var(--border);position:relative}
+.tc-arrow::after{content:'\f061';font-family:'Font Awesome 6 Free';font-weight:900;position:absolute;right:-6px;top:-8px;color:var(--primary);font-size:12px}
+.tc-bottom{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+.tc-prices{display:flex;gap:16px;flex-wrap:wrap}
+.tc-price-tag{font-size:12px;color:var(--text-sec)}.tc-price-tag span{display:block;font-size:15px;font-weight:700;color:var(--text);margin-top:2px}
+.tc-facilities{display:flex;gap:8px;flex-wrap:wrap}
+.tc-fac{width:28px;height:28px;background:var(--card);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--primary)}
+.tc-seats{font-size:13px}.tc-seats.good{color:var(--success)}.tc-seats.low{color:var(--warning)}.tc-seats.critical{color:var(--error)}
+.btn-book{padding:10px 24px;background:var(--primary);color:#000;font-weight:700;border-radius:8px;font-size:14px;transition:.3s}
+.btn-book:hover{box-shadow:0 4px 16px rgba(0,201,167,.35);transform:translateY(-1px)}
+.btn-book:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+.empty-state{text-align:center;padding:60px 20px;color:var(--text-sec)}
+.empty-state i{font-size:48px;margin-bottom:16px;opacity:.3}
+.empty-state p{font-size:15px}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;visibility:hidden;transition:.3s}
+.modal-overlay.show{opacity:1;visibility:visible}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;width:100%;max-width:600px;max-height:85vh;overflow-y:auto;transform:translateY(20px);transition:.3s}
+.modal-overlay.show .modal{transform:translateY(0)}
+.modal-header{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--surface);z-index:1;border-radius:16px 16px 0 0}
+.modal-header h2{font-size:20px}
+.modal-close{width:32px;height:32px;background:var(--card);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--text-sec);transition:.3s}
+.modal-close:hover{background:var(--error);color:#fff}
+.modal-body{padding:24px}
+
+/* Class Selection */
+.class-options{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.class-card{padding:16px;background:var(--card);border:2px solid var(--border);border-radius:10px;text-align:center;cursor:pointer;transition:.3s}
+.class-card:hover{border-color:var(--primary)}
+.class-card.selected{border-color:var(--primary);background:rgba(0,201,167,.08)}
+.class-card .cls-name{font-weight:700;font-size:14px;margin-bottom:4px}
+.class-card .cls-price{font-size:18px;font-weight:700;color:var(--accent)}
+.class-card .cls-label{font-size:11px;color:var(--text-sec);margin-top:2px}
+
+/* Seat Selection */
+.seat-row{display:flex;align-items:center;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+.seat-row label{font-weight:600;font-size:14px}
+.seat-controls{display:flex;align-items:center;gap:0;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.seat-controls button{width:36px;height:36px;background:var(--card);color:var(--text);font-size:16px;display:flex;align-items:center;justify-content:center;transition:.2s}
+.seat-controls button:hover{background:var(--primary);color:#000}
+.seat-controls span{width:44px;text-align:center;font-weight:700;font-size:16px;background:var(--surface)}
+
+/* Food Section */
+.food-section{margin-bottom:24px}
+.food-section h3{font-size:16px;margin-bottom:12px;font-family:'DM Sans',sans-serif;font-weight:700}
+.food-list{display:flex;flex-direction:column;gap:8px}
+.food-item{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--card);border-radius:8px;transition:.2s}
+.food-item:hover{background:var(--card-hover)}
+.food-info{display:flex;flex-direction:column}
+.food-name{font-weight:600;font-size:14px}.food-cat{font-size:11px;color:var(--text-sec)}
+.food-right{display:flex;align-items:center;gap:12px}
+.food-price{font-weight:700;color:var(--accent);font-size:14px}
+.food-qty{display:flex;align-items:center;gap:0;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.food-qty button{width:28px;height:28px;background:var(--surface);color:var(--text);font-size:12px;display:flex;align-items:center;justify-content:center}
+.food-qty button:hover{background:var(--primary);color:#000}
+.food-qty span{width:30px;text-align:center;font-weight:600;font-size:13px}
+
+/* Price Summary */
+.price-summary{background:var(--card);border-radius:10px;padding:20px;margin-bottom:20px}
+.price-line{display:flex;justify-content:space-between;padding:6px 0;font-size:14px;color:var(--text-sec)}
+.price-line.total{border-top:1px solid var(--border);margin-top:8px;padding-top:12px;font-size:18px;font-weight:700;color:var(--text)}
+.price-line.total span:last-child{color:var(--accent)}
+
+/* Ticket */
+.ticket{background:var(--card);border-radius:14px;overflow:hidden;position:relative}
+.ticket-top{padding:24px;background:linear-gradient(135deg,rgba(0,201,167,.12),rgba(255,184,0,.08))}
+.ticket-top h2{font-size:22px;margin-bottom:4px}.ticket-top p{color:var(--text-sec);font-size:13px}
+.ticket-divider{height:1px;background:repeating-linear-gradient(90deg,var(--border) 0,var(--border) 8px,transparent 8px,transparent 16px);margin:0 20px;position:relative}
+.ticket-divider::before,.ticket-divider::after{content:'';position:absolute;top:-10px;width:20px;height:20px;background:var(--surface);border-radius:50%}
+.ticket-divider::before{left:-30px}.ticket-divider::after{right:-30px}
+.ticket-body{padding:24px}
+.ticket-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ticket-field label{display:block;font-size:11px;color:var(--text-sec);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.ticket-field span{font-weight:600;font-size:15px}
+.ticket-field.full{grid-column:1/-1}
+.ticket-status{display:inline-block;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;background:rgba(46,213,115,.15);color:var(--success);margin-top:8px}
+.ticket-actions{padding:0 24px 24px;display:flex;gap:12px;flex-wrap:wrap}
+.btn-ticket{padding:10px 20px;border-radius:8px;font-weight:600;font-size:13px;transition:.3s}
+.btn-ticket.primary{background:var(--primary);color:#000}
+.btn-ticket.secondary{background:var(--card);color:var(--text-sec);border:1px solid var(--border)}
+.btn-ticket.secondary:hover{border-color:var(--text-sec)}
+
+/* Dashboard */
+.booking-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;transition:.3s}
+.booking-card:hover{border-color:var(--border)}
+.bc-info{flex:1;min-width:200px}
+.bc-train{font-weight:700;font-size:15px;margin-bottom:4px}
+.bc-route{font-size:13px;color:var(--text-sec)}
+.bc-meta{display:flex;gap:16px;margin-top:8px;flex-wrap:wrap}
+.bc-meta span{font-size:12px;color:var(--text-sec)}.bc-meta span i{margin-right:4px;color:var(--primary)}
+.bc-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.bc-price{font-size:18px;font-weight:700;color:var(--accent)}
+.bc-status{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700}
+.bc-status.confirmed{background:rgba(46,213,115,.12);color:var(--success)}
+.bc-status.cancelled{background:rgba(255,71,87,.12);color:var(--error)}
+.btn-cancel{padding:8px 16px;background:rgba(255,71,87,.12);color:var(--error);border-radius:6px;font-size:12px;font-weight:600;transition:.3s}
+.btn-cancel:hover{background:rgba(255,71,87,.25)}
+.btn-view{padding:8px 16px;background:rgba(0,201,167,.12);color:var(--primary);border-radius:6px;font-size:12px;font-weight:600;transition:.3s}
+.btn-view:hover{background:rgba(0,201,167,.25)}
+
+/* Toast */
+#toastContainer{position:fixed;top:80px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:14px 20px;border-radius:10px;font-size:14px;font-weight:500;display:flex;align-items:center;gap:10px;transform:translateX(120%);transition:.4s;min-width:260px;box-shadow:var(--shadow)}
+.toast.show{transform:translateX(0)}
+.toast-success{background:rgba(46,213,115,.15);border:1px solid rgba(46,213,115,.3);color:var(--success)}
+.toast-error{background:rgba(255,71,87,.15);border:1px solid rgba(255,71,87,.3);color:var(--error)}
+.toast-info{background:rgba(0,201,167,.15);border:1px solid rgba(0,201,167,.3);color:var(--primary)}
+
+/* Spinner */
+.spinner{width:24px;height:24px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;margin:40px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Footer */
+footer{padding:30px 24px;text-align:center;border-top:1px solid var(--border);color:var(--text-sec);font-size:13px;margin-top:40px}
+
+/* Responsive */
+@media(max-width:768px){
+  .search-row{grid-template-columns:1fr}
+  .class-options{grid-template-columns:1fr}
+  .tc-route{min-width:100%}
+  .tc-bottom{flex-direction:column;align-items:flex-start}
+  .ticket-grid{grid-template-columns:1fr}
+  .nav-links{display:none;position:absolute;top:64px;left:0;right:0;background:var(--surface);border-bottom:1px solid var(--border);flex-direction:column;padding:16px;gap:12px}
+  .nav-links.open{display:flex}
+  .hamburger{display:block}
+  .hero{padding:40px 16px 24px}
+  .modal{max-height:90vh;margin:10px}
+  .booking-card{flex-direction:column;align-items:flex-start}
+  .bc-right{align-items:flex-start;flex-direction:row;gap:12px;width:100%;justify-content:space-between}
+}
+@media(max-width:480px){
+  .auth-box{padding:24px}
+  .tc-prices{gap:10px}
+  .food-item{flex-direction:column;align-items:flex-start;gap:8px}
+  .food-right{width:100%;justify-content:space-between}
+}
+
+/* Animations */
+@keyframes fadeInUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeInUp .5s ease forwards}
+.delay-1{animation-delay:.1s}.delay-2{animation-delay:.2s}.delay-3{animation-delay:.3s}
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div id="loadingScreen">
+  <div class="train-scene">
+    <div class="train-body">
+      <div class="smoke"><span></span><span></span><span></span></div>
+      <div class="loco"><div class="loco-window"></div></div>
+      <div class="carriage"><div class="carriage-win"></div><div class="carriage-win"></div><div class="carriage-win"></div></div>
+      <div class="carriage"><div class="carriage-win"></div><div class="carriage-win"></div><div class="carriage-win"></div></div>
+    </div>
+    <div class="track"></div>
+  </div>
+  <div class="loading-text">Railway Express</div>
+  <div class="loading-sub">Preparing your journey<span class="loading-dots"></span></div>
+</div>
+
+<!-- Auth Screen -->
+<div id="authScreen">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <h1><i class="fas fa-train" style="margin-right:8px"></i>Railway Express</h1>
+      <p>Your journey begins here</p>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" data-tab="login">Login</button>
+      <button class="auth-tab" data-tab="register">Register</button>
+    </div>
+    <form id="loginForm">
+      <div class="form-group"><label>Email Address</label><input type="email" id="loginEmail" placeholder="you@example.com" required></div>
+      <div class="form-group"><label>Password</label><input type="password" id="loginPassword" placeholder="Enter password" required></div>
+      <button type="submit" class="btn-primary"><i class="fas fa-sign-in-alt"></i> Login</button>
+    </form>
+    <form id="registerForm" style="display:none">
+      <div class="form-group"><label>Full Name</label><input type="text" id="regName" placeholder="John Doe" required></div>
+      <div class="form-group"><label>Email Address</label><input type="email" id="regEmail" placeholder="you@example.com" required></div>
+      <div class="form-group"><label>Password (min 6 chars)</label><input type="password" id="regPassword" placeholder="Create password" required minlength="6"></div>
+      <button type="submit" class="btn-primary"><i class="fas fa-user-plus"></i> Create Account</button>
+    </form>
+  </div>
+</div>
+
+<!-- Main App -->
+<div id="mainApp">
+  <nav>
+    <div class="nav-logo"><i class="fas fa-train"></i> Railway Express</div>
+    <button class="hamburger" id="hamburgerBtn"><i class="fas fa-bars"></i></button>
+    <div class="nav-links" id="navLinks">
+      <a href="#" class="active" data-page="home"><i class="fas fa-search"></i> Search Trains</a>
+      <a href="#" data-page="dashboard"><i class="fas fa-ticket-alt"></i> My Bookings</a>
+    </div>
+    <div class="nav-user">
+      <span id="navUserName">User</span>
+      <button class="btn-logout" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</button>
+    </div>
+  </nav>
+
+  <!-- Home / Search -->
+  <div id="homePage">
+    <div class="hero">
+      <h1>Book Your <span>Train</span> Journey</h1>
+      <p>Search from hundreds of trains across the country. Fast, reliable, and affordable.</p>
+      <div class="search-box">
+        <div class="search-row">
+          <div class="form-group"><label><i class="fas fa-map-marker-alt"></i> From</label><input type="text" id="searchFrom" placeholder="Departure city" required></div>
+          <div class="form-group"><label><i class="fas fa-map-pin"></i> To</label><input type="text" id="searchTo" placeholder="Arrival city" required></div>
+          <div class="form-group"><label><i class="fas fa-calendar"></i> Date</label><input type="date" id="searchDate" required></div>
+        </div>
+        <button class="btn-search" id="searchBtn"><i class="fas fa-search"></i> Search Trains</button>
+      </div>
+    </div>
+    <div class="section" id="resultsSection" style="display:none">
+      <h2 class="section-title"><i class="fas fa-list"></i> Available Trains</h2>
+      <div id="resultsContainer"></div>
+    </div>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dashboardPage" style="display:none">
+    <div class="section">
+      <h2 class="section-title"><i class="fas fa-ticket-alt"></i> My Bookings</h2>
+      <div id="bookingsContainer"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+  <footer>
+    <p>Railway Express &copy; 2025 &mdash; Fast. Reliable. Comfortable.</p>
+  </footer>
+</div>
+
+<!-- Booking Modal -->
+<div class="modal-overlay" id="bookingModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Book Ticket</h2>
+      <button class="modal-close" id="closeBooking"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body" id="bookingBody"></div>
+  </div>
+</div>
+
+<!-- Ticket Modal -->
+<div class="modal-overlay" id="ticketModal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <h2>Your Ticket</h2>
+      <button class="modal-close" id="closeTicket"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body" id="ticketBody"></div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div id="toastContainer"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, push, set, get, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB7MTiOzaDDup-YcUHFUej5wkyFfZiWdfE",
+  authDomain: "neww-98998.firebaseapp.com",
+  projectId: "neww-98998",
+  storageBucket: "neww-98998.firebasestorage.app",
+  messagingSenderId: "762750975453",
+  appId: "1:762750975453:web:8d7247572f785d2c710a34",
+  measurementId: "G-7VNHK27C5H"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app, "https://neww-98998-default-rtdb.firebaseio.com/");
+const auth = getAuth(app);
+
+let currentUser = null;
+let allTrains = {};
+let allFood = {};
+let currentBookingTrain = null;
+let selectedClass = null;
+let seatCount = 1;
+let foodQuantities = {};
+
+// Toast notification
+function showToast(msg, type = 'success') {
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  const icons = { success: 'check-circle', error: 'exclamation-circle', info: 'info-circle' };
+  t.innerHTML = `<i class="fas fa-${icons[type] || 'info-circle'}"></i> ${msg}`;
+  document.getElementById('toastContainer').appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, 3500);
+}
+
+// Loading screen
+setTimeout(() => {
+  document.getElementById('loadingScreen').classList.add('hidden');
+}, 2800);
+
+// Auth tabs
+document.querySelectorAll('.auth-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    const isLogin = tab.dataset.tab === 'login';
+    document.getElementById('loginForm').style.display = isLogin ? 'block' : 'none';
+    document.getElementById('registerForm').style.display = isLogin ? 'none' : 'block';
+  });
+});
+
+// Register
+document.getElementById('registerForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const password = document.getElementById('regPassword').value;
+  if (!name || !email || !password) return showToast('Please fill all fields', 'error');
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    await set(ref(db, 'users/' + cred.user.uid), { name, email, bookings: [], createdAt: new Date().toISOString() });
+    showToast('Account created successfully!');
+  } catch (err) {
+    showToast(err.message.replace('Firebase: ', ''), 'error');
+  }
+});
+
+// Login
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    showToast('Logged in successfully!');
+  } catch (err) {
+    showToast(err.message.replace('Firebase: ', ''), 'error');
+  }
+});
+
+// Logout
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  await signOut(auth);
+  showToast('Logged out', 'info');
+});
+
+// Auth state
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    currentUser = user;
+    const snap = await get(ref(db, 'users/' + user.uid));
+    const userData = snap.val() || {};
+    document.getElementById('navUserName').textContent = userData.name || user.email;
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('mainApp').style.display = 'block';
+    // Set default date to today
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('searchDate').value = today;
+    // Listen for trains
+    onValue(ref(db, 'trains'), (s) => { allTrains = s.val() || {}; });
+    // Listen for food
+    onValue(ref(db, 'food'), (s) => { allFood = s.val() || {}; });
+  } else {
+    currentUser = null;
+    document.getElementById('authScreen').style.display = 'flex';
+    document.getElementById('mainApp').style.display = 'none';
+  }
+});
+
+// Navigation
+document.getElementById('hamburgerBtn').addEventListener('click', () => {
+  document.getElementById('navLinks').classList.toggle('open');
+});
+document.querySelectorAll('.nav-links a').forEach(a => {
+  a.addEventListener('click', (e) => {
+    e.preventDefault();
+    document.querySelectorAll('.nav-links a').forEach(l => l.classList.remove('active'));
+    a.classList.add('active');
+    document.getElementById('navLinks').classList.remove('open');
+    const page = a.dataset.page;
+    document.getElementById('homePage').style.display = page === 'home' ? 'block' : 'none';
+    document.getElementById('dashboardPage').style.display = page === 'dashboard' ? 'block' : 'none';
+    if (page === 'dashboard') loadBookings();
+  });
+});
+
+// Search trains
+document.getElementById('searchBtn').addEventListener('click', () => {
+  const from = document.getElementById('searchFrom').value.trim().toLowerCase();
+  const to = document.getElementById('searchTo').value.trim().toLowerCase();
+  const date = document.getElementById('searchDate').value;
+  if (!from || !to || !date) return showToast('Please fill all search fields', 'error');
+  const results = Object.entries(allTrains).filter(([id, t]) => {
+    return t.from && t.to && t.date &&
+      t.from.toLowerCase().includes(from) &&
+      t.to.toLowerCase().includes(to) &&
+      t.date === date;
+  });
+  renderResults(results);
+});
+
+function renderResults(results) {
+  const container = document.getElementById('resultsContainer');
+  document.getElementById('resultsSection').style.display = 'block';
+  if (!results.length) {
+    container.innerHTML = `<div class="empty-state"><i class="fas fa-train"></i><p>No trains found for this route and date.</p></div>`;
+    return;
+  }
+  container.innerHTML = results.map(([id, t], i) => {
+    const avail = parseInt(t.availableSeats) || 0;
+    const total = parseInt(t.seats) || 1;
+    const pct = avail / total;
+    const seatClass = pct > 0.5 ? 'good' : pct > 0.2 ? 'low' : 'critical';
+    const prices = t.prices || {};
+    const facs = (t.facilities || []).map(f => {
+      const icons = { WiFi: 'wifi', Charging: 'plug', Food: 'utensils', Water: 'tint', CCTV: 'video', Blanket: 'bed' };
+      return `<div class="tc-fac" title="${f}"><i class="fas fa-${icons[f] || 'star'}"></i></div>`;
+    }).join('');
+    return `<div class="train-card fade-in delay-${Math.min(i, 3)}">
+      <div class="tc-top">
+        <div><div class="tc-name">${t.name}</div><div class="tc-num">#${t.number}</div></div>
+        <div class="tc-seats ${seatClass}"><i class="fas fa-chair"></i> ${avail} seats left</div>
+      </div>
+      <div class="tc-route">
+        <div class="tc-loc"><div class="city">${t.from}</div><div class="time">${t.departure}</div></div>
+        <div class="tc-arrow"></div>
+        <div class="tc-loc"><div class="city">${t.to}</div><div class="time">${t.arrival}</div></div>
+      </div>
+      <div class="tc-bottom">
+        <div class="tc-prices">
+          <div class="tc-price-tag">Sleeper<span>$${prices.sleeper || '-'}</span></div>
+          <div class="tc-price-tag">First Class<span>$${prices.firstClass || '-'}</span></div>
+          <div class="tc-price-tag">AC<span>$${prices.ac || '-'}</span></div>
+        </div>
+        <div class="tc-facilities">${facs}</div>
+        <button class="btn-book" data-id="${id}" ${avail <= 0 ? 'disabled' : ''}>${avail <= 0 ? 'Sold Out' : 'Book Now'}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Book button click (event delegation)
+document.getElementById('resultsContainer').addEventListener('click', (e) => {
+  const btn = e.target.closest('.btn-book');
+  if (!btn || btn.disabled) return;
+  const id = btn.dataset.id;
+  openBookingModal(id);
+});
+
+function openBookingModal(trainId) {
+  const t = allTrains[trainId];
+  if (!t) return;
+  currentBookingTrain = { id: trainId, ...t };
+  selectedClass = null;
+  seatCount = 1;
+  foodQuantities = {};
+  renderBookingModal();
+  document.getElementById('bookingModal').classList.add('show');
+}
+
+function renderBookingModal() {
+  const t = currentBookingTrain;
+  const prices = t.prices || {};
+  const avail = parseInt(t.availableSeats) || 0;
+  const foodItems = Object.entries(allFood).filter(([, f]) => f.available !== false);
+
+  const foodHTML = foodItems.length ? `<div class="food-section">
+    <h3><i class="fas fa-hamburger"></i> Add Food Items</h3>
+    <div class="food-list">${foodItems.map(([fid, f]) => {
+      const qty = foodQuantities[fid] || 0;
+      return `<div class="food-item">
+        <div class="food-info"><span class="food-name">${f.name}</span><span class="food-cat">${f.category}</span></div>
+        <div class="food-right">
+          <span class="food-price">$${f.price}</span>
+          <div class="food-qty">
+            <button data-fid="${fid}" data-delta="-1">-</button>
+            <span>${qty}</span>
+            <button data-fid="${fid}" data-delta="1">+</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('')}</div>
+  </div>` : '';
+
+  document.getElementById('bookingBody').innerHTML = `
+    <div style="margin-bottom:20px;padding:16px;background:var(--card);border-radius:10px">
+      <div style="font-weight:700;font-size:16px">${t.name} <span style="color:var(--text-sec);font-weight:400">#${t.number}</span></div>
+      <div style="margin-top:8px;color:var(--text-sec);font-size:14px">${t.from} <i class="fas fa-arrow-right" style="margin:0 8px;color:var(--primary)"></i> ${t.to}</div>
+      <div style="font-size:13px;color:var(--text-sec);margin-top:4px">${t.departure} → ${t.arrival} &bull; ${t.date} &bull; ${avail} seats available</div>
+    </div>
+    <div style="margin-bottom:8px;font-weight:700;font-size:14px">Select Class</div>
+    <div class="class-options">
+      <div class="class-card ${selectedClass === 'sleeper' ? 'selected' : ''}" data-class="sleeper">
+        <div class="cls-name">Sleeper</div>
+        <div class="cls-price">$${prices.sleeper || 0}</div>
+        <div class="cls-label">per seat</div>
+      </div>
+      <div class="class-card ${selectedClass === 'firstClass' ? 'selected' : ''}" data-class="firstClass">
+        <div class="cls-name">First Class</div>
+        <div class="cls-price">$${prices.firstClass || 0}</div>
+        <div class="cls-label">per seat</div>
+      </div>
+      <div class="class-card ${selectedClass === 'ac' ? 'selected' : ''}" data-class="ac">
+        <div class="cls-name">AC</div>
+        <div class="cls-price">$${prices.ac || 0}</div>
+        <div class="cls-label">per seat</div>
+      </div>
+    </div>
+    <div class="seat-row">
+      <label>Number of Seats</label>
+      <div class="seat-controls">
+        <button id="seatMinus">-</button>
+        <span id="seatDisplay">${seatCount}</span>
+        <button id="seatPlus">+</button>
+      </div>
+      <span style="font-size:13px;color:var(--text-sec)">(max ${avail})</span>
+    </div>
+    ${foodHTML}
+    <div class="price-summary">
+      <div class="price-line"><span>Train Fare (${seatCount} x $${selectedClass ? (prices[selectedClass] || 0) : 0})</span><span>$${selectedClass ? (prices[selectedClass] || 0) * seatCount : 0}</span></div>
+      <div class="price-line"><span>Food Charges</span><span>$${calcFoodTotal()}</span></div>
+      <div class="price-line total"><span>Total</span><span>$${calcTotal()}</span></div>
+    </div>
+    <button class="btn-primary" id="confirmBooking" ${!selectedClass ? 'disabled style="opacity:.5"' : ''}><i class="fas fa-check-circle"></i> Confirm Booking</button>
+  `;
+  attachBookingEvents();
+}
+
+function calcFoodTotal() {
+  return Object.entries(foodQuantities).reduce((sum, [fid, qty]) => {
+    return sum + ((allFood[fid]?.price || 0) * qty);
+  }, 0);
+}
+
+function calcTotal() {
+  if (!selectedClass || !currentBookingTrain) return calcFoodTotal();
+  const price = (currentBookingTrain.prices?.[selectedClass] || 0) * seatCount;
+  return price + calcFoodTotal();
+}
+
+function attachBookingEvents() {
+  // Class selection
+  document.querySelectorAll('.class-card').forEach(card => {
+    card.addEventListener('click', () => {
+      selectedClass = card.dataset.class;
+      renderBookingModal();
+    });
+  });
+  // Seat controls
+  const avail = parseInt(currentBookingTrain.availableSeats) || 0;
+  document.getElementById('seatMinus')?.addEventListener('click', () => {
+    if (seatCount > 1) { seatCount--; renderBookingModal(); }
+  });
+  document.getElementById('seatPlus')?.addEventListener('click', () => {
+    if (seatCount < avail) { seatCount++; renderBookingModal(); }
+  });
+  // Food quantity
+  document.querySelectorAll('.food-qty button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const fid = btn.dataset.fid;
+      const delta = parseInt(btn.dataset.delta);
+      foodQuantities[fid] = Math.max(0, (foodQuantities[fid] || 0) + delta);
+      if (foodQuantities[fid] === 0) delete foodQuantities[fid];
+      renderBookingModal();
+    });
+  });
+  // Confirm
+  document.getElementById('confirmBooking')?.addEventListener('click', confirmBooking);
+}
+
+async function confirmBooking() {
+  if (!selectedClass || !currentUser || !currentBookingTrain) return;
+  const t = currentBookingTrain;
+  const prices = t.prices || {};
+  const classPrice = prices[selectedClass] || 0;
+  const trainFare = classPrice * seatCount;
+  const foodTotal = calcFoodTotal();
+  const total = trainFare + foodTotal;
+  const avail = parseInt(t.availableSeats) || 0;
+
+  if (seatCount > avail) return showToast('Not enough seats available', 'error');
+
+  // Generate seat numbers
+  const prefixes = { sleeper: 'SL', firstClass: 'FC', ac: 'AC' };
+  const prefix = prefixes[selectedClass] || 'S';
+  const seatNumbers = [];
+  for (let i = 1; i <= seatCount; i++) {
+    seatNumbers.push(`${prefix}-${String(avail - seatCount + i).padStart(3, '0')}`);
+  }
+
+  // Food items list
+  const foodList = Object.entries(foodQuantities).map(([fid, qty]) => ({
+    name: allFood[fid]?.name || '',
+    price: allFood[fid]?.price || 0,
+    qty
+  }));
+
+  const bookingRef = push(ref(db, 'bookings'));
+  const bookingId = bookingRef.key;
+
+  const bookingData = {
+    bookingId,
+    userId: currentUser.uid,
+    userName: (await get(ref(db, 'users/' + currentUser.uid))).val()?.name || currentUser.email,
+    trainId: t.id,
+    trainName: t.name,
+    trainNumber: t.number,
+    from: t.from,
+    to: t.to,
+    departure: t.departure,
+    arrival: t.arrival,
+    date: t.date,
+    travelClass: selectedClass,
+    seats: seatCount,
+    seatNumbers,
+    classPrice,
+    trainFare,
+    foodItems: foodList,
+    foodTotal,
+    totalPrice: total,
+    status: 'confirmed',
+    bookedAt: new Date().toISOString()
+  };
+
+  try {
+    await set(bookingRef, bookingData);
+    // Update train seats
+    await update(ref(db, 'trains/' + t.id), { availableSeats: avail - seatCount });
+    // Update user bookings list
+    const userSnap = await get(ref(db, 'users/' + currentUser.uid + '/bookings'));
+    const existingBookings = userSnap.val() || [];
+    existingBookings.push(bookingId);
+    await update(ref(db, 'users/' + currentUser.uid), { bookings: existingBookings });
+
+    document.getElementById('bookingModal').classList.remove('show');
+    showTicket(bookingData);
+    showToast('Booking confirmed!');
+  } catch (err) {
+    showToast('Booking failed: ' + err.message, 'error');
+  }
+}
+
+function showTicket(b) {
+  const classLabels = { sleeper: 'Sleeper', firstClass: 'First Class', ac: 'AC' };
+  document.getElementById('ticketBody').innerHTML = `
+    <div class="ticket">
+      <div class="ticket-top">
+        <h2>${b.trainName}</h2>
+        <p>Booking ID: ${b.bookingId}</p>
+      </div>
+      <div class="ticket-divider"></div>
+      <div class="ticket-body">
+        <div class="ticket-grid">
+          <div class="ticket-field"><label>Passenger</label><span>${b.userName}</span></div>
+          <div class="ticket-field"><label>Train No.</label><span>#${b.trainNumber}</span></div>
+          <div class="ticket-field"><label>From</label><span>${b.from}</span></div>
+          <div class="ticket-field"><label>To</label><span>${b.to}</span></div>
+          <div class="ticket-field"><label>Departure</label><span>${b.departure}</span></div>
+          <div class="ticket-field"><label>Arrival</label><span>${b.arrival}</span></div>
+          <div class="ticket-field"><label>Date</label><span>${b.date}</span></div>
+          <div class="ticket-field"><label>Class</label><span>${classLabels[b.travelClass] || b.travelClass}</span></div>
+          <div class="ticket-field"><label>Seat(s)</label><span>${b.seatNumbers.join(', ')}</span></div>
+          <div class="ticket-field"><label>Seats Booked</label><span>${b.seats}</span></div>
+          <div class="ticket-field"><label>Train Fare</label><span>$${b.trainFare}</span></div>
+          <div class="ticket-field"><label>Food Charges</label><span>$${b.foodTotal}</span></div>
+          <div class="ticket-field full"><label>Total Paid</label><span style="font-size:22px;color:var(--accent)">$${b.totalPrice}</span></div>
+        </div>
+        <div class="ticket-status">Confirmed</div>
+      </div>
+    </div>
+    <div class="ticket-actions">
+      <button class="btn-ticket primary" onclick="window.print()"><i class="fas fa-print"></i> Print Ticket</button>
+      <button class="btn-ticket secondary" id="closeTicketBtn"><i class="fas fa-times"></i> Close</button>
+    </div>
+  `;
+  document.getElementById('ticketModal').classList.add('show');
+  document.getElementById('closeTicketBtn')?.addEventListener('click', () => {
+    document.getElementById('ticketModal').classList.remove('show');
+  });
+}
+
+// Close modals
+document.getElementById('closeBooking').addEventListener('click', () => {
+  document.getElementById('bookingModal').classList.remove('show');
+});
+document.getElementById('closeTicket').addEventListener('click', () => {
+  document.getElementById('ticketModal').classList.remove('show');
+});
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.classList.remove('show');
+  });
+});
+
+// Load bookings for dashboard
+function loadBookings() {
+  const container = document.getElementById('bookingsContainer');
+  container.innerHTML = '<div class="spinner"></div>';
+  onValue(ref(db, 'bookings'), async (snapshot) => {
+    const data = snapshot.val() || {};
+    const userBookings = Object.entries(data)
+      .filter(([, b]) => b.userId === currentUser.uid)
+      .sort((a, b) => new Date(b[1].bookedAt) - new Date(a[1].bookedAt));
+    if (!userBookings.length) {
+      container.innerHTML = `<div class="empty-state"><i class="fas fa-ticket-alt"></i><p>You haven't made any bookings yet.</p></div>`;
+      return;
+    }
+    container.innerHTML = userBookings.map(([id, b]) => {
+      const classLabels = { sleeper: 'Sleeper', firstClass: 'First Class', ac: 'AC' };
+      const isCancelled = b.status === 'cancelled';
+      return `<div class="booking-card">
+        <div class="bc-info">
+          <div class="bc-train">${b.trainName} <span style="color:var(--text-sec);font-weight:400">#${b.trainNumber}</span></div>
+          <div class="bc-route">${b.from} <i class="fas fa-arrow-right" style="margin:0 6px;color:var(--primary);font-size:11px"></i> ${b.to}</div>
+          <div class="bc-meta">
+            <span><i class="fas fa-calendar"></i> ${b.date}</span>
+            <span><i class="fas fa-clock"></i> ${b.departure} - ${b.arrival}</span>
+            <span><i class="fas fa-chair"></i> ${b.seatNumbers?.join(', ') || b.seats + ' seat(s)'}</span>
+            <span><i class="fas fa-tag"></i> ${classLabels[b.travelClass] || b.travelClass}</span>
+          </div>
+        </div>
+        <div class="bc-right">
+          <div class="bc-price">$${b.totalPrice}</div>
+          <span class="bc-status ${b.status}">${b.status}</span>
+          <div style="display:flex;gap:8px">
+            <button class="btn-view" data-bid="${id}"><i class="fas fa-eye"></i> View</button>
+            ${!isCancelled ? `<button class="btn-cancel" data-bid="${id}" data-tid="${b.trainId}" data-seats="${b.seats}"><i class="fas fa-times"></i> Cancel</button>` : ''}
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }, { onlyOnce: false });
+}
+
+// Dashboard event delegation
+document.getElementById('bookingsContainer').addEventListener('click', async (e) => {
+  // View ticket
+  const viewBtn = e.target.closest('.btn-view');
+  if (viewBtn) {
+    const bid = viewBtn.dataset.bid;
+    const snap = await get(ref(db, 'bookings/' + bid));
+    const b = snap.val();
+    if (b) showTicket(b);
+    return;
+  }
+  // Cancel booking
+  const cancelBtn = e.target.closest('.btn-cancel');
+  if (cancelBtn) {
+    const bid = cancelBtn.dataset.bid;
+    const tid = cancelBtn.dataset.tid;
+    const seats = parseInt(cancelBtn.dataset.seats) || 0;
+    if (!confirm('Are you sure you want to cancel this booking?')) return;
+    try {
+      await update(ref(db, 'bookings/' + bid), { status: 'cancelled' });
+      // Restore seats
+      const trainSnap = await get(ref(db, 'trains/' + tid));
+      const trainData = trainSnap.val();
+      if (trainData) {
+        const newAvail = Math.min(
+          (parseInt(trainData.availableSeats) || 0) + seats,
+          parseInt(trainData.seats) || 999
+        );
+        await update(ref(db, 'trains/' + tid), { availableSeats: newAvail });
+      }
+      showToast('Booking cancelled successfully');
+    } catch (err) {
+      showToast('Cancel failed: ' + err.message, 'error');
+    }
+  }
+});
+</script>
+</body>
+</html>
